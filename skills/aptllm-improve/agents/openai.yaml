@@ -1,0 +1,4 @@
+interface:
+  display_name: "Improve a benchmark"
+  short_description: "Try one measured change under a fixed budget"
+  default_prompt: "Use $aptllm-improve to review this challenge, reproduce its baseline and propose a bounded local diff."

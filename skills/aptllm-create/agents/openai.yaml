@@ -1,0 +1,4 @@
+interface:
+  display_name: "Create a challenge"
+  short_description: "Turn an existing test into a reviewed challenge"
+  default_prompt: "Use $aptllm-create to design a challenge around my existing benchmark and preview a local setup."

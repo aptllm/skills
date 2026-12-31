@@ -1,0 +1,4 @@
+interface:
+  display_name: "Compare solvers"
+  short_description: "Compare two search methods under equal budgets"
+  default_prompt: "Use $aptllm-solver to compare this solver with a reference on the same challenge, hardware and budget."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Reproduce a result"
+  short_description: "Check a claim against pinned scoring rules"
+  default_prompt: "Use $aptllm-reproduce to check the revision, benchmark and environment for this result before rerunning it."
