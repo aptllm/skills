@@ -19,7 +19,16 @@ Without a skills client, read the instructions directly. Run `aptllm --challenge
 
 ## Compatibility
 
-- Use Git, Node.js 24+ and a trusted [AptLLM CLI](https://github.com/aptllm/aptllm-cli) v0.12.0 or later. Check each command's help before using optional flags. If automatic fingerprint checks are unavailable, compare the full output of `aptllm --challenge NAME check` immediately before each measurement.
+Use Git, Node.js 24+ and a trusted [AptLLM CLI](https://github.com/aptllm/aptllm-cli) v0.12.0 or later. Check each command's help before using optional flags.
+
+| CLI | What to verify before measuring |
+| --- | --- |
+| v0.14+ | For paired work, preview the full comparison including repeats and any selected confirmation. Review the hashes and execute the returned `plan.argv` without a shell. Keep `--expect-plan`. Check each extra editable path with `--reject-for` when creating a challenge. |
+| v0.13 | Pin the development fingerprint with `--expect-benchmark`. Recheck the commit, edit hashes, modes and evaluator immediately before dropping only `--dry-run`. |
+| v0.12 | Also check the full fingerprint manually with `aptllm --challenge NAME check` before each run. Omit unsupported flags. |
+
+If a version cannot enforce the required checks, stop and use a supported method. A preview does not execute the validators or establish that a candidate is correct.
+
 - The evaluator may require additional runtimes, tests, datasets and hardware. Check those against the repository at the selected revision. Use the project's own correctness and confirmation criteria.
 - A solver comparison needs a compatible reviewed runner or two external proposal loops. Use the CLI for measurement if the runner cannot prove it enforces the complete manifest. Keep automated drafts disabled for unverified runners.
 
@@ -29,7 +38,7 @@ The skill files are plain text. They install no dependencies, execute no hooks a
 
 Pull requests check the skill metadata and contribution exercise against a pinned CLI v0.12.0. The solver integration is an additional local check that needs a separately reviewed Runner checkout.
 
-Run `node --test tests/skills.test.mjs` for content and version checks. To also test the real CLI in a temporary Git repository, set `APTLLM_CLI_FILE` to the absolute path of a trusted unpacked `bin/aptllm.mjs` and run the same command. The integration test covers preview, explicit rejections, local invitation, paired measurement, an invalid candidate and changed benchmark inputs. It needs no account or network. Keep test data out of production.
+Run `node --test tests/skills.test.mjs` for content and version checks. To also test the real CLI in a temporary Git repository, set `APTLLM_CLI_FILE` to the absolute path of a trusted unpacked `bin/aptllm.mjs` and run the same command. The integration test covers preview, explicit rejections, local invitation, paired measurement, an invalid candidate and changed benchmark inputs. With v0.14 it also exercises the four skills' documented commands, including a second editable file, guarded comparisons, a historical replay with two evaluators, confirmation and refusal of changed inputs. It needs no account or network. Keep test data out of production.
 
 Releases version all four directories together. Update `VERSION`, the four metadata versions and the compatibility notes together. Check both the minimum CLI and the current candidate before tagging a revision.
 

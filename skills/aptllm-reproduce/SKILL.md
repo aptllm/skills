@@ -2,7 +2,7 @@
 name: aptllm-reproduce
 description: "Use for an independent check of an AptLLM baseline, replay, pull request or reported result. Keep the proposed solution fixed. Use the improvement workflow for new search or edits."
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # Reproduce a measurement
@@ -18,20 +18,34 @@ Evaluate one claim. Leave a short private report that separates observations fro
 
 ## Run a clean check
 
-Use Git and trusted AptLLM CLI v0.12.0 or later with Node.js 24+. Substitute the actual name. Check out the pinned candidate in a disposable directory, with the base locally available for a paired claim. Confirm a clean working tree.
+Use Git, Node.js 24+ and a trusted AptLLM CLI v0.12.0 or later. Check out the pinned candidate in a disposable directory with the base available locally. Confirm a clean tree with `git status --short` and verify `git rev-parse HEAD`. Substitute the actual challenge NAME and full development fingerprint SHA256. With v0.12 omit `--expect-benchmark SHA256` and manually compare the full fingerprint before every run.
 
 ```sh
-git rev-parse HEAD
-git status --short
-aptllm --challenge NAME guide
-aptllm --challenge NAME check
+aptllm --challenge NAME --expect-benchmark SHA256 guide
+aptllm --challenge NAME --expect-benchmark SHA256 check
 ```
 
-Compare the full fingerprint. When `aptllm baseline --help` lists `--expect-benchmark`, pass it with the agreed fingerprint on each check and measurement. On other versions recheck immediately before executing. Read `solution`, `evaluate.editable`, fixed inputs, declared test, seeds, criteria and guards in the manifest. The benchmark fingerprint does not identify the machine or certify a solution.
+Read the production caller, `solution`, additional editable files, fixed inputs, tests, seeds and guards. A matching benchmark cannot identify the machine or certify a solution. For a baseline alone, run `aptllm --challenge NAME --expect-benchmark SHA256 baseline` within budget. Record the score and validation status.
 
-1. For a baseline, run `aptllm --challenge NAME baseline`. Record the raw score and validation status.
-2. For paired evidence, use `aptllm --challenge NAME compare --base BASE_SHA --dry-run`. Verify the full base SHA and both solution hashes. Reject a comparison with unexplained changed inputs, different scorer rules or adapters outside the original protocol. A historical comparison may use the candidate's evaluator on both sides. Document that choice.
-3. Within the agreed budget, run `aptllm --challenge NAME compare --base BASE_SHA --repeat COUNT --progress`. Preserve the individual pairs, time, cost and environment. Run the project tests. Check all criteria and per-seed limits. Follow the exact separate confirmation procedure on both versions. Reserve held-out data for that decision. Never tune against it.
+When both revisions use the same evaluator, use the agreed full BASE_SHA and repeat COUNT for the preview. Keep the published input choices and measurement protocol.
+
+```sh
+aptllm --challenge NAME --expect-benchmark SHA256 compare --base BASE_SHA --repeat COUNT --progress --dry-run
+```
+
+For a historical replay that requires two adapters, use the following preview instead. Only use it when the original claim documents both. INPUT is the declared staged path and PATH the reviewed repository-relative file for the base. Keep `INPUT=PATH` as one argument. Do not use `--expect-benchmark` or `--confirm` with `--base-evaluator`.
+
+```sh
+aptllm --challenge NAME compare --base BASE_SHA --base-evaluator INPUT=PATH --repeat COUNT --progress --dry-run
+```
+
+For this two-adapter replay, match `baseBenchmark` and `workingBenchmark` independently and record both adapter hashes. Keep these as separate measurements. Different scoring rules cannot establish a gain on one benchmark.
+
+Check the resolved base, both sets of solution hashes and modes, validation declaration and evaluator choices. A preview does not run the tests. Explain any changed inputs. Stop if you cannot match the protocol.
+
+- On v0.14+, pass `plan.argv` as literal arguments with the executable first and the shell disabled. Keep `--expect-plan`. Verify `planFingerprint` on the completed result. For a manual run, `plan.command` may also be available. On older versions repeat the input checks immediately before dropping only `--dry-run`.
+- Reproduce a declared confirmation separately on v0.14+ by adding `--confirm` to the preview. Check `confirmation.fingerprint` before running that plan. Check `confirmation.state`, validation and every pair's guards. Confirmation requires unchanged fixed inputs and a common evaluator. Follow the project's own procedure if the protocol differs. Never tune against held-out data.
+- Preserve raw pairs, time, cost, environment, criteria and per-seed limits. A change with identical solution bytes and a `varied` outcome is evidence of variability. Investigate noise before drawing a conclusion.
 
 ## Explain the result
 
