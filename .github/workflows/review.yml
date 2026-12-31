@@ -1,0 +1,32 @@
+name: Skills review
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  contribution:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: skills
+          persist-credentials: false
+      - name: Check out the minimum supported CLI at v0.12.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aptllm/aptllm-cli
+          ref: 27d88d6041c25cd3c7cb2e4735c232e601b1faa9
+          path: cli
+          persist-credentials: false
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check instructions and run the CLI contribution exercise
+        run: |
+          export APTLLM_CLI_FILE="$GITHUB_WORKSPACE/cli/bin/aptllm.mjs"
+          test -f "$APTLLM_CLI_FILE"
+          node --test skills/tests/skills.test.mjs

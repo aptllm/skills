@@ -27,6 +27,8 @@ The skill files are plain text. They install no dependencies, execute no hooks a
 
 ## Check a revision
 
+Pull requests check the skill metadata and contribution exercise against a pinned CLI v0.12.0. The solver integration is an additional local check that needs a separately reviewed Runner checkout.
+
 Run `node --test tests/skills.test.mjs` for content and version checks. To also test the real CLI in a temporary Git repository, set `APTLLM_CLI_FILE` to the absolute path of a trusted unpacked `bin/aptllm.mjs` and run the same command. The integration test covers preview, explicit rejections, local invitation, paired measurement, an invalid candidate and changed benchmark inputs. It needs no account or network. Keep test data out of production.
 
 Releases version all four directories together. Update `VERSION`, the four metadata versions and the compatibility notes together. Check both the minimum CLI and the current candidate before tagging a revision.
