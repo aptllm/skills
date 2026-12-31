@@ -21,21 +21,33 @@ test("the portable entry points have bounded outcomes, authorities and stop cond
   assert(read("CHANGELOG.md").includes("## " + version));
   for (const [job, guards] of Object.entries({
     improve: [
-      "compare --base HEAD --dry-run",
+      "compare --base HEAD",
       "production caller",
       "confirmation",
       "guard",
       "failed hypothesis",
+      "secondary",
+      "regression",
+      "guard-score",
     ],
     create: [
       "--manifest-only --dry-run",
       "--invite-only --dry-run",
       "--reject WRONG --reject SHORTCUT",
+      "--reject-for",
+      "--status guard",
+      "distinct bytes",
+      "duplicate keys",
+      "production caller",
+      "scaling",
       "README",
       "private",
     ],
     reproduce: [
       "--repeat COUNT",
+      "planFingerprint",
+      "baseBenchmark",
+      "workingBenchmark",
       "inconclusive",
       "tolerance",
       "independent",
@@ -46,6 +58,7 @@ test("the portable entry points have bounded outcomes, authorities and stop cond
       "--evaluations",
       "--seconds",
       "--confirm",
+      "--expect-confirmation",
       "empty histories",
       "--review",
     ],
@@ -120,7 +133,31 @@ test(
     const check = (...extra) => JSON.parse(run(...name, "check", ...extra));
     const baseline = () => JSON.parse(run(...name, "baseline"));
     const changed = "export const double = n => n + n;\n";
+    const version = run("--version").trim();
+    const guarded = !/^0\.1[23]\./.test(version);
+    const pinSupported = !version.startsWith("0.12.");
+    const help = run("compare", "--help");
+    assert.equal(help.includes("--expect-plan"), guarded);
+    assert.equal(help.includes("--expect-benchmark"), pinSupported);
+    t.diagnostic(
+      "CLI " +
+        version +
+        (guarded
+          ? " · guarded plans and confirmation"
+          : " · manual plan review"),
+    );
+    const documented = (skill, pattern, inputs) => {
+      const guide = read("skills/aptllm-" + skill + "/SKILL.md");
+      const matches = guide.match(pattern);
+      assert.equal(matches?.length, 1, skill + " needs one " + pattern.source);
+      return matches[0]
+        .split(" ")
+        .slice(1)
+        .map((x) => inputs[x] ?? x);
+    };
     git("init", "-q");
+    if (guarded)
+      write("caller.mjs", 'export { double } from "./solution.mjs";\n');
     write("README.md", "# Arithmetic\n");
     write("solution.mjs", "export function double(n){const x=n;return x+x;}\n");
     write("wrong.mjs", "export const double = n => n + 1;\n");
@@ -128,14 +165,17 @@ test(
     write(
       "measure.mjs",
       [
-        'import {statSync} from "node:fs";',
-        'console.log(JSON.stringify({score:statSync("solution.mjs").size}));',
+        'import {readFileSync,statSync} from "node:fs";',
+        'const extra = process.argv.includes("--confirm") ? Number(readFileSync("heldout.txt")) : 0;',
+        'console.log(JSON.stringify({score:statSync("solution.mjs").size + extra}));',
       ].join("\n"),
     );
     write(
       "test.mjs",
       [
-        'import {double} from "./solution.mjs";',
+        guarded
+          ? 'import {double} from "./caller.mjs";'
+          : 'import {double} from "./solution.mjs";',
         "for (const n of [2,0,1,-4,3.5]) if(double(n)!==2*n){",
         "console.log(JSON.stringify({rejected:true}));process.exit(1);}",
       ].join("\n"),
@@ -154,16 +194,42 @@ test(
       "--metric",
       "bytes",
     ];
+    if (guarded) setup.push("--editable", "caller.mjs");
     const preview = run(...setup, "--dry-run");
     assert.match(preview, /challenges\/size\/aptllm\.json/);
     assert.match(preview, /\.github\/workflows\/aptllm-report\.yml/);
     assert.match(preview, /\.github\/aptllm\/size\.svg/);
     assert(!has("challenges/size/aptllm.json") && !has(".github"));
     run(...setup, "--manifest-only");
+    const file = "challenges/size/aptllm.json";
+    const pinned = JSON.parse(readFileSync(join(cwd, file), "utf8"));
+    if (guarded) {
+      write("heldout.txt", "9");
+      pinned.confirmation = { flag: "--confirm", inputs: ["heldout.txt"] };
+      write(file, JSON.stringify(pinned));
+    }
     const pin = check().benchmark;
-    const pinned = JSON.parse(
-      readFileSync(join(cwd, "challenges/size/aptllm.json"), "utf8"),
-    );
+    if (guarded) {
+      const reject = documented(
+        "create",
+        /^aptllm --challenge NAME --expect-benchmark SHA256 check --validate --reject-for EDITABLE BADFILE$/gm,
+        {
+          NAME: "size",
+          SHA256: pin,
+          EDITABLE: "caller.mjs",
+          BADFILE: "wrong.mjs",
+        },
+      );
+      assert.equal(JSON.parse(run(...reject)).rejected, 1);
+      const duplicate = fail(
+        ...reject,
+        "--reject-for",
+        "caller.mjs",
+        "wrong.mjs",
+      );
+      assert.match(duplicate.stderr, /duplicate/i);
+      assert.equal(check().benchmark, pin);
+    }
     const readme = readFileSync(join(cwd, "README.md"), "utf8");
     // A second, local-only challenge consumes the README. Adding a badge
     // would silently change its benchmark, even though it is outside CI.
@@ -212,21 +278,135 @@ test(
     const base = baseline();
     assert.equal(base.validation, "passed");
     assert.equal(base.score, baseline().score);
+    if (pinSupported) {
+      const floor = documented(
+        "improve",
+        /^aptllm --challenge NAME --expect-benchmark SHA256 baseline --guard-score NUMBER$/gm,
+        { NAME: "size", SHA256: pin, NUMBER: String(base.score) },
+      );
+      assert.equal(JSON.parse(run(...floor)).scoreGuard.passed, true);
+      const regression = fail(...floor.slice(0, -1), String(base.score - 1));
+      const rejected = JSON.parse(regression.stdout);
+      assert.equal(rejected.score, base.score);
+      assert.equal(rejected.scoreGuard.passed, false);
+    }
     write("solution.mjs", changed);
     const pair = [...name, "compare", "--base", "HEAD"];
     const dry = JSON.parse(run(...pair, "--dry-run"));
     assert.equal(dry.identical, false);
     assert.deepEqual(dry.changedInputs, []);
-    const comparison = JSON.parse(run(...pair, "--repeat", "3", "--progress"));
-    assert.equal(comparison.base, git("rev-parse", "HEAD"));
-    assert.equal(comparison.benchmark, pin);
-    assert.equal(comparison.counts.improved, 3);
-    assert(
-      comparison.pairs.every(
-        (p) =>
-          p.base.score === base.score && p.working.score === changed.length,
-      ),
-    );
+    // Accept only the documented command grammar, never a shell command.
+    const expected = git("rev-parse", "HEAD");
+    for (const skill of ["improve", "reproduce"]) {
+      const args = documented(
+        skill,
+        /^aptllm --challenge NAME --expect-benchmark SHA256 compare --base (?:HEAD|BASE_SHA) --repeat (?:3|COUNT) --progress --dry-run$/gm,
+        { NAME: "size", SHA256: pin, BASE_SHA: expected, COUNT: "2" },
+      );
+      const count = skill === "improve" ? 3 : 2;
+      if (!pinSupported) args.splice(2, 2);
+      const preview = JSON.parse(run(...args));
+      assert.equal(preview.base, expected);
+      assert.equal(preview.benchmark, pin);
+      assert.equal(preview.validation, "pending");
+      assert.deepEqual(preview.changedInputs, []);
+      assert.equal(check().benchmark, pin);
+      if (pinSupported) {
+        const altered = args.map((x) => (x === pin ? "0".repeat(64) : x));
+        assert.match(fail(...altered).stderr, /benchmark changed/i);
+      }
+      let exact;
+      if (guarded) {
+        const { plan } = preview;
+        assert.equal(plan.argv[0], "aptllm");
+        exact = plan.argv.slice(1);
+        const option = (flag) => {
+          const index = exact.indexOf(flag);
+          assert.ok(index >= 0, skill + " preview must preserve " + flag);
+          return exact[index + 1];
+        };
+        assert.equal(option("--repeat"), String(count), skill);
+        assert.equal(option("--base"), expected);
+        assert.equal(option("--expect-plan"), plan.fingerprint);
+        assert.equal(option("--expect-benchmark"), pin);
+      } else {
+        // Older releases have no automatic edit guard. Check immediately before execution.
+        assert.deepEqual(JSON.parse(run(...args)), preview);
+        exact = args.slice(0, -1);
+      }
+      const report = JSON.parse(run(...exact));
+      assert.equal(report.pairs.length, count);
+      assert.equal(report.counts.improved, count);
+      assert.equal(report.base, expected);
+      assert.equal(report.benchmark, pin);
+      assert.equal(report.workingSha256, preview.workingSha256);
+      assert.equal(report.baseSha256, preview.baseSha256);
+      assert(
+        report.pairs.every(
+          (p) =>
+            p.base.score === base.score && p.working.score === changed.length,
+        ),
+      );
+      if (guarded) {
+        assert.equal(report.planFingerprint, preview.plan.fingerprint);
+        write("solution.mjs", changed + "\n");
+        const stale = fail(...exact);
+        assert.equal(stale.stdout, "");
+        assert.match(stale.stderr, /plan changed/i);
+        write("solution.mjs", changed);
+      }
+    }
+    if (guarded) {
+      // A historical adapter is a separate measurement, never a single-benchmark win.
+      const earlier = "earlier evaluator.mjs";
+      const alternative = documented(
+        "reproduce",
+        /^aptllm --challenge NAME compare --base BASE_SHA --base-evaluator INPUT=PATH --repeat COUNT --progress --dry-run$/gm,
+        {
+          NAME: "size",
+          BASE_SHA: expected,
+          "INPUT=PATH": "measure.mjs=" + earlier,
+          COUNT: "2",
+        },
+      );
+      write(earlier, "console.log(JSON.stringify({score:48}));");
+      const history = JSON.parse(run(...alternative));
+      assert.equal(history.evaluatorMode, "paired-independent");
+      assert.equal(history.workingBenchmark, pin);
+      assert.notEqual(history.baseBenchmark, pin);
+      assert.ok(!history.plan.argv.includes("--expect-benchmark"));
+      assert.ok(history.plan.argv.includes("--expect-plan"));
+      const replay = JSON.parse(run(...history.plan.argv.slice(1)));
+      assert.equal(replay.planFingerprint, history.plan.fingerprint);
+      assert.equal(replay.pairs.length, 2);
+      assert.equal(replay.pairs[0].base.score, 48);
+      assert.equal(replay.pairs[0].working.score, changed.length);
+      assert.equal(replay.counts, undefined);
+      write(earlier, "console.log(JSON.stringify({score:49}));");
+      assert.match(fail(...history.plan.argv.slice(1)).stderr, /plan changed/i);
+      const confirm = documented(
+        "solver",
+        /^aptllm --challenge NAME --expect-benchmark SHA256 compare --base BASE_SHA --confirm --dry-run$/gm,
+        { NAME: "size", SHA256: pin, BASE_SHA: expected },
+      );
+      const { plan, confirmation } = JSON.parse(run(...confirm));
+      assert.equal(confirmation.state, "pending");
+      assert.notEqual(confirmation.fingerprint, pin);
+      assert.ok(plan.argv.includes("--expect-confirmation"));
+      assert.equal(
+        plan.argv[plan.argv.indexOf("--expect-confirmation") + 1],
+        confirmation.fingerprint,
+      );
+      const result = JSON.parse(run(...plan.argv.slice(1)));
+      assert.equal(result.planFingerprint, plan.fingerprint);
+      assert.equal(result.confirmation.state, "passed");
+      assert.equal(result.pairs[0].working.score, changed.length + 9);
+      write("heldout.txt", "10");
+      const stale = fail(...plan.argv.slice(1));
+      assert.equal(stale.stdout, "");
+      assert.match(stale.stderr, /confirmation changed/i);
+      write("heldout.txt", "9");
+    }
     write("solution.mjs", readFileSync(join(cwd, "shortcut.mjs")));
     const loss = JSON.parse(fail(...pair).stdout);
     assert.equal(loss.counts.invalid, 1);

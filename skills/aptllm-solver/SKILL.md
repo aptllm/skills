@@ -2,7 +2,7 @@
 name: aptllm-solver
 description: "Use to package or compare a custom AptLLM search algorithm against a reference solver under fixed rules, budgets and confirmation. It is for solver authors, not ordinary code edits."
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # Compare two search methods
@@ -36,6 +36,16 @@ bun --no-env-file compare.js --challenge search --strategy ./solvers/sweep --eva
 Check that the compression evaluator ran its separate `--confirm` workload on the baseline and selected candidate. Its eight internal trials per score are distinct from the seven outer evaluations per solver. Do not treat the internal trials as independent runs.
 
 For another project use `--repo DIR --challenge NAME` with a compatible committed strategy. Use `--against DIR` to replace the built-in proposer. For repeat pairs set `--runs N` and multiply the total budget accordingly. If supported, `--usd-per-hour RATE` estimates machine cost using a user-supplied rate. For other versions use isolated external loops and the CLI. Never compare different rules or unrelated ledgers.
+
+## Verify the selected proposal
+
+For an external loop on CLI v0.14+ with a declared confirmation, start from the reviewed commits and the exact selected edits. Replace NAME, SHA256 and BASE_SHA with the challenge, full development fingerprint and resolved base commit. Preview once within the agreed confirmation budget.
+
+```sh
+aptllm --challenge NAME --expect-benchmark SHA256 compare --base BASE_SHA --confirm --dry-run
+```
+
+Match the editable file hashes and modes, fixed inputs and `confirmation.fingerprint` to the agreed protocol. Execute `plan.argv` as literal arguments, executable first and shell disabled. Keep `--expect-confirmation` and `--expect-plan`. Check the returned `planFingerprint`, `confirmation.state`, validation and each guard. The CLI selects the declared evaluator flag. Never use confirmation data to generate proposals. If the protocol differs, use the project's own confirmation procedure and record that distinction. Do not repeat an existing confirmation outside budget.
 
 Stop on mismatched baselines or budgets, missing confirmation or invalid results. Compare best confirmed score separately from time and evaluations to reach it. Check all guards. Recheck the exact proposed bytes with the CLI and normal project tests. A development-only gain earns no draft. Describe uncertainty and rejected hypotheses.
 

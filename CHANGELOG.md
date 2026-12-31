@@ -1,5 +1,11 @@
 # Changes
 
+## 0.2.0
+
+- Preview the exact repeat count and replay the reviewed comparison with CLI v0.14. Verify the separate confirmation fingerprint before checking a chosen edit. For a historical replay with two evaluators, match both fingerprints and report the scores separately.
+- Test each editable path against a compatible wrong implementation through the real caller. Preview workflow reconciliation separately from local contributions. Check a stable accepted score after the merge.
+- Keep explicit manual checks for CLI v0.12 and v0.13. Exercise the documented v0.14 commands on a temporary Git repository, including refusal of a changed edit or confirmation input.
+
 ## 0.1.0
 
 Initial review candidate. Requires the AptLLM CLI v0.12.0 command set and Node.js 24 or later.
