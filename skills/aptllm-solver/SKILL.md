@@ -2,7 +2,7 @@
 name: aptllm-solver
 description: "Use to package or compare a custom AptLLM search algorithm against a reference solver under fixed rules, budgets and confirmation. It is for solver authors, not ordinary code edits."
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
 ---
 
 # Compare two search methods
@@ -38,6 +38,8 @@ Check that the compression evaluator ran its separate `--confirm` workload on th
 For another project use `--repo DIR --challenge NAME` with a compatible committed strategy. Use `--against DIR` to replace the built-in proposer. For repeat pairs set `--runs N` and multiply the total budget accordingly. If supported, `--usd-per-hour RATE` estimates machine cost using a user-supplied rate. For other versions use isolated external loops and the CLI. Never compare different rules or unrelated ledgers.
 
 ## Verify the selected proposal
+
+Read the original `aptllm.json`. Match `validate` and `confirmation.guards` to the checks the selected tool actually runs. Older clients can ignore misspelled or unsupported rules. Verify the exit status and inspect each pair in the JSON. If any required check is missing, fails or contradicts the summary, stop and report the discrepancy.
 
 For an external loop on CLI v0.14+ with a declared confirmation, start from the reviewed commits and the exact selected edits. Replace NAME, SHA256 and BASE_SHA with the challenge, full development fingerprint and resolved base commit. Preview once within the agreed confirmation budget.
 

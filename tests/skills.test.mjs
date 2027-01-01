@@ -26,12 +26,18 @@ test("the portable entry points have bounded outcomes, authorities and stop cond
       "confirmation",
       "guard",
       "failed hypothesis",
+      "aptllm review --help",
+      "previews.review",
+      "maxValidations",
+      "reproduce.command",
       "secondary",
       "regression",
       "guard-score",
     ],
     create: [
       "--manifest-only --dry-run",
+      "--holdout",
+      "--confirm-guard",
       "--invite-only --dry-run",
       "--reject WRONG --reject SHORTCUT",
       "--reject-for",
@@ -52,6 +58,11 @@ test("the portable entry points have bounded outcomes, authorities and stop cond
       "tolerance",
       "independent",
       "unverified",
+      "reproduce.argv",
+      "reproduction.state",
+      "resultFingerprint",
+      "outcome",
+      "blocked",
     ],
     solver: [
       "--strategy",
@@ -73,6 +84,9 @@ test("the portable entry points have bounded outcomes, authorities and stop cond
     );
     for (const guard of [
       "untrusted",
+      "exit status",
+      "each pair",
+      "confirmation.guards",
       "credential",
       "budget",
       "paid",
@@ -195,6 +209,11 @@ test(
       "bytes",
     ];
     if (guarded) setup.push("--editable", "caller.mjs");
+    const split = guarded && run("setup", "--help").includes("--holdout");
+    if (split) {
+      write("heldout.txt", "9");
+      setup.push("--holdout", "heldout.txt");
+    }
     const preview = run(...setup, "--dry-run");
     assert.match(preview, /challenges\/size\/aptllm\.json/);
     assert.match(preview, /\.github\/workflows\/aptllm-report\.yml/);
@@ -203,7 +222,12 @@ test(
     run(...setup, "--manifest-only");
     const file = "challenges/size/aptllm.json";
     const pinned = JSON.parse(readFileSync(join(cwd, file), "utf8"));
-    if (guarded) {
+    if (split) {
+      assert.deepEqual(pinned.confirmation.inputs, ["heldout.txt"]);
+      assert.equal(pinned.confirmation.flag, "--confirm");
+      assert(!pinned.inputs.includes("heldout.txt"));
+      assert.match(preview, /^Confirmation [a-f0-9]{64}$/m);
+    } else if (guarded) {
       write("heldout.txt", "9");
       pinned.confirmation = { flag: "--confirm", inputs: ["heldout.txt"] };
       write(file, JSON.stringify(pinned));
@@ -392,6 +416,10 @@ test(
       const { plan, confirmation } = JSON.parse(run(...confirm));
       assert.equal(confirmation.state, "pending");
       assert.notEqual(confirmation.fingerprint, pin);
+      if (split)
+        assert(
+          preview.includes("Confirmation " + confirmation.fingerprint + "\n"),
+        );
       assert.ok(plan.argv.includes("--expect-confirmation"));
       assert.equal(
         plan.argv[plan.argv.indexOf("--expect-confirmation") + 1],
@@ -401,6 +429,54 @@ test(
       assert.equal(result.planFingerprint, plan.fingerprint);
       assert.equal(result.confirmation.state, "passed");
       assert.equal(result.pairs[0].working.score, changed.length + 9);
+      // Only use the optional review flow with builds advertising it.
+      if (
+        run("--help").includes("review --base") &&
+        run("review", "--help").includes("--reproduce")
+      ) {
+        const args = documented(
+          "improve",
+          /^aptllm --challenge NAME --expect-benchmark SHA256 review --base HEAD --require-validation --expect-confirmation CONFIRM_SHA --dry-run$/gm,
+          { NAME: "size", SHA256: pin, CONFIRM_SHA: confirmation.fingerprint },
+        );
+        const preview = JSON.parse(run(...args));
+        if (run("guide", "--help").includes("previews")) {
+          const { previews } = JSON.parse(
+            run(...name, "guide", "--json", "--expect-benchmark", pin),
+          );
+          assert.equal(previews.review.budget.maxValidations, 8);
+          assert.deepEqual(previews.review.budget, preview.budget);
+          assert(previews.review.argv.includes("--dry-run"));
+          assert(!previews.review.argv.includes("--expect-plan"));
+          const guided = JSON.parse(
+            run(
+              ...previews.review.argv.slice(1),
+              "--expect-confirmation",
+              confirmation.fingerprint,
+            ),
+          );
+          assert.equal(guided.plan.fingerprint, preview.plan.fingerprint);
+          assert.equal(guided.policy.requireValidation, true);
+        }
+        assert.equal(preview.budget.developmentPairs, 3);
+        assert.equal(preview.policy.requireValidation, true);
+        const receipt = JSON.parse(run(...preview.plan.argv.slice(1)));
+        assert.equal(receipt.validation, "passed");
+        assert.equal(receipt.outcome, "improved");
+        assert(receipt.reproduce.command.endsWith("--dry-run"));
+        assert.equal(receipt.reproduce.argv[0], "aptllm");
+        const repeat = JSON.parse(run(...receipt.reproduce.argv.slice(1)));
+        assert.equal(
+          repeat.reproduction.originalPlan,
+          preview.plan.fingerprint,
+        );
+        const reviewed = JSON.parse(run(...repeat.plan.argv.slice(1)));
+        assert.equal(reviewed.planFingerprint, repeat.plan.fingerprint);
+        assert.equal(reviewed.reproduction.state, "matched");
+        assert.equal(reviewed.resultFingerprint, receipt.resultFingerprint);
+        assert.equal(reviewed.outcome, receipt.outcome);
+        t.diagnostic("Reproduced the selected edit and decision");
+      }
       write("heldout.txt", "10");
       const stale = fail(...plan.argv.slice(1));
       assert.equal(stale.stdout, "");

@@ -2,7 +2,7 @@
 name: aptllm-create
 description: "Use when a maintainer wants to turn a real test or benchmark command into a proposed AptLLM challenge, verify correctness and preview a badge or workflow. Use the improvement workflow to change an existing solution."
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
 ---
 
 # Create a challenge from existing project checks
@@ -23,11 +23,15 @@ Use the local preview at `https://app.aptllm.com/configure#benchmark` when avail
 aptllm --challenge NAME setup SOLUTION min EVALUATOR TEST --command '["RUNTIME","EVALUATOR"]' --validate '["RUNTIME","TEST"]' --manifest-only --dry-run
 ```
 
+For a separate final check, verify that `aptllm setup --help` lists `--holdout`. Pass one `--holdout PATH` per reserved file, outside the ordinary inputs. For a built-in split use `--confirm-flag=--confirm`. Use `--confirm-flag=--confirmation` if the evaluator accepts that switch instead. Supply neither switch to the development command. For a secondary limit, use `--confirm-guard` with the real metric key, direction and nonnegative tolerance. For example, `--confirm-guard accuracy:max:0.01` allows a drop of 0.01 in an accuracy score where higher is better. Inspect both printed fingerprints. Verify that the evaluator switches workloads before trusting confirmation. If the CLI lacks these flags, review the manifest with the maintainer.
+
 For a regression floor, add `--status guard` during setup. Reserve an open challenge for work where a lower or higher score would actually help a user.
 
 Review the preview. Within authorized local scope, remove `--dry-run` only in a disposable checkout. Keep existing manifests, evaluator files and CI choices intact. With CLI v0.14+, add `--editable PATH` once per additional solution file in the preview. Keep editable files separate from fixed inputs, validators and the evaluator. On older versions, check the manifest contract before editing it. Review seed, dataset, composite and confirmation settings in the manifest. Verify hosted compatibility separately. Review timeouts and all inputs. Stop if the command cannot run with declared files alone.
 
 ## Prove correctness before measuring
+
+Read the original `aptllm.json`. Match `validate` and `confirmation.guards` to the checks the selected tool actually runs. Older clients can ignore misspelled or unsupported rules. Verify the exit status and inspect each pair in the JSON. If any required check is missing, fails or contradicts the summary, stop and report the discrepancy.
 
 1. Run `aptllm --challenge NAME check`. Review and record the full development fingerprint SHA256. On v0.13+ put `--expect-benchmark SHA256` before `check` and `baseline` for every subsequent measurement. On v0.12 recheck it manually each time. On the real solution use `aptllm --challenge NAME --expect-benchmark SHA256 check --validate`. Omit `--expect-benchmark SHA256` in v0.12. Inspect any environment failures first.
 2. Prepare two disposable, syntactically valid replacements with distinct bytes for the primary solution. One should be semantically wrong. The other should score well by skipping real work, memorizing fixtures or ignoring edge cases. They must fail for known correctness reasons. An expected rejection must exit 1 and print `{"rejected":true}` on stdout. Check for duplicate keys or extra fields and reject ambiguous responses. For CLI v0.12 and v0.13 manually verify the exact output and distinct replacements even if the command passes. Reserve that response for an actual invariant violation. A crash, compiler error or missing dependency must never be converted into that signal.
