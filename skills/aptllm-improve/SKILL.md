@@ -2,7 +2,7 @@
 name: aptllm-improve
 description: "Use for an AptLLM challenge, report, badge or repository when the contributor wants a bounded local improvement with a measured diff. Use a reproduction workflow for a claim that should be checked without edits."
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
 ---
 
 # Improve one AptLLM challenge
@@ -29,7 +29,19 @@ Read the solution, any `evaluate.editable` files, fixed inputs, data hashes, val
 - Agree on a finite budget in time and evaluations, including validation, paired measurements and any confirmation. Preserve any tighter user limits. A first pass is one baseline, one local change and three pairs if affordable. Stop on exhaustion. Paid compute, external model use, credentials, permissions, publication and pushes require explicit authorization.
 - Record the machine and toolchain. Run project tests and `aptllm --challenge NAME --expect-benchmark SHA256 baseline`. Resolve a missing or materially different baseline before tuning. A guard target calls for regression investigation. A missing validator is an open correctness question.
 - State the hypothesis and an outcome that would disprove it. For a bug, demonstrate a failing test on the real caller first. For a numerical policy, keep the workload, input distribution and invariants fixed. Reject cached answers, bypassed work and changes that help only a proxy. Test edge cases on the production path and check secondary costs. Review any new lookup tables, outlined code or custom parsers for effects on runtime, size, scaling and maintainability. Implement the smallest change and run the tests again. Preserve regression tests and fixtures for manual review if they exceed automatic scoring scope.
-- Measure only declared edits on the agreed clean base, before committing. Run the dry run first. Inspect file modes, both solution hashes and changed inputs. Stop if rules or comparison inputs have drifted. Use the same evaluator and repeat count for both sides.
+### Choose one measurement path
+
+If `aptllm guide --help` advertises previews, request `guide --json` with the challenge and agreed benchmark. Choose one entry from `previews`. For instance, `previews.review` describes a combined review against HEAD. Confirm `budget.maxMeasurements` and `budget.maxValidations` fit the agreed limits. Verify the arguments, base and supplied fingerprints before passing `argv` without a shell. These are alternative dry runs. Never execute all entries as a sequence. If confirmation is invalid or inputs are missing, stop and ask the maintainer to review them.
+
+For one selected edit on an open challenge with validation and separate confirmation, check `aptllm review --help`. If it lists `--expect-confirmation` and `--reproduce`, the following preview combines both phases. Replace CONFIRM_SHA with the agreed confirmation fingerprint. Allow for three development pairs and one conditional confirmation pair, including one validation per measurement.
+
+```sh
+aptllm --challenge NAME --expect-benchmark SHA256 review --base HEAD --require-validation --expect-confirmation CONFIRM_SHA --dry-run
+```
+
+Inspect both fingerprints, base, solution hashes, policy, warnings and budget. Execute the local `plan.argv` once with the shell disabled only after approval. Verify `planFingerprint`, tests and each pair. Stop on any failure, discrepancy or blocked outcome. Keep the JSON local. Inspect `markdown` and `reproduce.command` for private details before authorized sharing. Do not repeat either phase below for this result.
+
+For development, older clients or a different protocol, use the comparison path. Measure only declared edits on the agreed clean base, before committing. Run the dry run first. Inspect file modes, both solution hashes and changed inputs. Stop if rules or comparison inputs have drifted. Use the same evaluator and repeat count for both sides.
 
 ```sh
 aptllm --challenge NAME --expect-benchmark SHA256 compare --base HEAD --repeat 3 --progress --dry-run
@@ -40,6 +52,8 @@ Choose the repeat count before previewing. On v0.14+, verify the resolved base a
 Inspect every pair and guard. Treat `identical` with `varied` as measurement noise. Keep tests and fixtures in the review even when measured separately. For a selected edit with declared confirmation, make a new preview with `--confirm` on v0.14+, review both fingerprints, and run that plan within the agreed budget. Otherwise follow the project's separate procedure. Never tune on confirmation data. Stop on invalid output, a failed guard, lost confirmation or exhausted budget. A development win alone cannot justify a draft.
 
 ## Return the result
+
+Read the original `aptllm.json`. Match `validate` and `confirmation.guards` to the checks the selected tool actually runs. Older clients can ignore misspelled or unsupported rules. Verify the exit status and inspect each pair in the JSON. If any required check is missing, fails or contradicts the summary, stop and report the discrepancy.
 
 Give the base and edited solution digests, commit, benchmark, diff, hardware, runtimes, commands, paired results, validation, confirmation, elapsed time, costs and limitations. Keep private data and raw logs out of a proposed PR. For a miss, record the hypothesis, parent experiment, observed failure and what to avoid next. Leave the note local unless the user opts in to sharing it. Never open a PR or change sharing as part of measurement.
 

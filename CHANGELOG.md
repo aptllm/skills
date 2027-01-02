@@ -1,5 +1,11 @@
 # Changes
 
+## 0.2.1
+
+- Check development and confirmation inputs during setup. Choose one dry run from the local guide and verify its measurement and validation budget.
+- Check a selected edit and reproduce its review with a compatible CLI. Keep confirmation in a single run and distinguish matching measurements from an accepted change.
+- Match required checks to the manifest and inspect individual pairs before recommending an edit. Stop on omitted tests, contradictory summaries and missing evidence.
+
 ## 0.2.0
 
 - Preview the exact repeat count and replay the reviewed comparison with CLI v0.14. Verify the separate confirmation fingerprint before checking a chosen edit. For a historical replay with two evaluators, match both fingerprints and report the scores separately.
